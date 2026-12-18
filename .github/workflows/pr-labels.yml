@@ -1,15 +1,7 @@
 # Adds type, source and evidence labels to a pull request when it opens, from
 # rules that need no judgement: the title prefix, the branch name, the author,
-# the changed files and the links in the description.
-#
-#   Bug            title/branch starts with fix, hotfix or bug
-#   Feature        title/branch starts with feat or feature
-#   Improvement    title/branch starts with refactor, perf, style, polish or design
-#   documentation  docs prefix, or every changed file is Markdown / under docs/
-#   Sentry         a sentry.io link or a sentry/ branch
-#   v0, Base44     PRs opened by those tools (author or branch)
-#   📷-browser ... an image or video in the Evidence section; "mobile" when the
-#                  surrounding text names a phone, Android, iOS, PWA or mobile
+# the changed files and the links in the description. The rules are in
+# .github/scripts/pr-labels.cjs (tested in pr-labels.test.mjs).
 #
 # It only ever adds labels and only ones that already exist in the repo, so it
 # never fights the PR status workflow, a person, or Hermes, which reads each new
@@ -43,80 +35,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      # The rules come from the default branch, so a PR cannot change how it
+      # is labelled.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - uses: actions/github-script@v8
         with:
           script: |
-            const { owner, repo } = context.repo;
-            const number = Number(context.payload.pull_request?.number ?? context.payload.inputs?.pr);
-            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
-
-            const title = pr.title || "";
-            const branch = pr.head.ref || "";
-            const body = pr.body || "";
-            const author = (pr.user?.login || "").toLowerCase();
-            // Branch names look like "theember/dev-12-fix-x", "fix/x" or "cursor/hotfix-y".
-            const branchWords = branch.toLowerCase().split(/[\/_-]+/);
-            const prefix = (title.match(/^\s*([a-z]+)(\([^)]*\))?!?:/i)?.[1] || "").toLowerCase();
-            const firstWord = (title.match(/^\s*(?:[A-Z]+-\d+:\s*)?([A-Za-z]+)/)?.[1] || "").toLowerCase();
-            const startsWith = (...words) =>
-              words.includes(prefix) ||
-              words.includes(firstWord) ||
-              branchWords.slice(0, 2).some((w) => words.includes(w));
-
-            const want = new Set();
-            if (startsWith("fix", "hotfix", "bug", "bugfix")) want.add("Bug");
-            else if (startsWith("feat", "feature")) want.add("Feature");
-            else if (startsWith("refactor", "perf", "style", "polish", "design")) want.add("Improvement");
-
-            const files = await github.paginate(github.rest.pulls.listFiles, {
-              owner, repo, pull_number: number, per_page: 100,
-            });
-            const isDoc = (f) => /\.(md|mdx)$/i.test(f.filename) || /^docs?\//i.test(f.filename);
-            if (prefix === "docs" || (files.length > 0 && files.every(isDoc))) want.add("documentation");
-
-            if (/sentry\.io\//i.test(body) || branchWords.includes("sentry")) want.add("Sentry");
-            if (author.startsWith("v0") || branch.toLowerCase().startsWith("v0/")) want.add("v0");
-            if (author.includes("base44") || branchWords.includes("base44")) want.add("Base44");
-
-            // Evidence: media links in the "Evidence" section (or anywhere, if
-            // the PR has no such section).
-            const section = body.match(/#+\s*evidence\b([\s\S]*?)(?=\n#+\s|$)/i)?.[1] ?? body;
-            const text = section.replace(/<!--[\s\S]*?-->/g, "");
-            const video = /\.(mp4|mov|webm)\b|<video\b/i;
-            const image = /\.(png|jpe?g|gif|webp)\b|<img\b|!\[[^\]]*\]\(|user-attachments\/assets\//i;
-            const mobile = /\b(mobile|iphone|ios|android|pwa|phone|390\s*[x×]\s*844)\b/i;
-            const desktop = /\b(desktop|browser|web)\b/i;
-            for (const line of text.split("\n")) {
-              const kinds = [];
-              if (video.test(line)) kinds.push("🎥");
-              else if (image.test(line)) kinds.push("📷");
-              if (kinds.length === 0) continue;
-              const surface = mobile.test(line) ? "mobile" : "browser";
-              for (const k of kinds) want.add(`${k}-${surface}`);
-            }
-            // A line that only links a file says nothing about the surface; use
-            // the whole section in that case.
-            if ([...want].some((l) => l.endsWith("-browser")) && mobile.test(text) && !desktop.test(text)) {
-              for (const k of ["📷", "🎥"]) {
-                if (want.delete(`${k}-browser`)) want.add(`${k}-mobile`);
-              }
-            }
-
-            // Only labels that exist here (matched case-insensitively, so "Bug"
-            // also finds "bug"), and only ones the PR doesn't have yet.
-            const repoLabels = await github.paginate(github.rest.issues.listLabelsForRepo, {
-              owner, repo, per_page: 100,
-            });
-            const byLower = new Map(repoLabels.map((l) => [l.name.toLowerCase(), l.name]));
-            const have = new Set(pr.labels.map((l) => l.name.toLowerCase()));
-            const add = [...want]
-              .map((name) => byLower.get(name.toLowerCase()))
-              .filter((name) => name && !have.has(name.toLowerCase()));
-
-            core.info(`Rules matched: ${[...want].join(", ") || "none"}`);
-            if (add.length === 0) {
-              core.info("Nothing to add.");
-              return;
-            }
-            await github.rest.issues.addLabels({ owner, repo, issue_number: number, labels: add });
-            core.info(`Added: ${add.join(", ")}`);
+            const path = `${process.env.GITHUB_WORKSPACE}/.github/scripts/pr-labels.cjs`;
+            // Only the PR that adds this workflow runs before the rules reach the default branch.
+            if (!require('fs').existsSync(path)) return core.notice('pr-labels.cjs is not on the default branch yet; nothing to do.');
+            const { run } = require(path);
+            await run({ github, context, core });
