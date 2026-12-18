@@ -28,15 +28,18 @@ const IMAGE = /\.(png|jpe?g|gif|webp)\b|<img\b|!\[[^\]]*\]\(|user-attachments\/a
 const MOBILE = /\b(mobile|iphone|ios|android|pwa|phone|390\s*[x×]\s*844)\b/i;
 const DESKTOP = /\b(desktop|browser|web)\b/i;
 
-/** Bug / Feature / Improvement from the title prefix or the branch name. */
+/**
+ * Bug / Feature / Improvement from the first word of the title (after a ticket
+ * id like "DEV-12:"), else the start of the branch name. The title wins: it is
+ * what the author says the PR is, while branches get reused and tool-named.
+ */
 function typeLabel(title, branch) {
-  // Branch names look like "theember/dev-12-fix-x", "fix/x" or "cursor/hotfix-y".
-  const branchWords = branch.toLowerCase().split(/[/_-]+/).slice(0, 2);
-  const prefix = title.match(/^\s*([a-z]+)(\([^)]*\))?!?:/i)?.[1];
   const firstWord = title.match(/^\s*(?:[A-Z]+-\d+:\s*)?([A-Za-z]+)/)?.[1];
-  const words = [prefix, firstWord, ...branchWords].map((w) => w?.toLowerCase());
-  for (const type of new Set(TYPES.values())) {
-    if (words.some((w) => TYPES.get(w) === type)) return type;
+  // Branch names look like "theember/dev-12-fix-x", "fix/x" or "cursor/hotfix-y".
+  const branchWords = branch.split(/[/_-]+/).slice(0, 2);
+  for (const word of [firstWord, ...branchWords]) {
+    const type = TYPES.get(word?.toLowerCase());
+    if (type) return type;
   }
   return undefined;
 }

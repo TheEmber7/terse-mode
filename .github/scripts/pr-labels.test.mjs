@@ -20,6 +20,15 @@ describe('type', () => {
     expect(labels({ title: 'Checklist header', branch: 'feature/header' })).toEqual(['Feature']);
   });
 
+  it("trusts the title's own prefix over the branch name", () => {
+    expect(labels({ title: 'refactor(checklist): review follow-ups', branch: 'fix/dev-342-review-findings' })).toEqual(['Improvement']);
+    expect(labels({ title: 'feat: new card', branch: 'theember/fix-cards' })).toEqual(['Feature']);
+  });
+
+  it('is not fooled by words that are Object.prototype keys', () => {
+    expect(labels({ title: 'constructor cleanup', branch: 'theember/x' })).toEqual([]);
+  });
+
   it('leaves titles it cannot read to Hermes', () => {
     expect(labels({ title: 'DEV-391: Checklist header in one row', branch: 'theember/dev-391-header' })).toEqual([]);
   });
