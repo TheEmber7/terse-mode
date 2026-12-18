@@ -23,7 +23,9 @@ const TYPES = new Map([
   ['polish', 'Improvement'], ['design', 'Improvement'],
 ]);
 
-const VIDEO = /\.(mp4|mov|webm)\b|<video\b/i;
+// A video dropped into a GitHub comment becomes a bare upload URL on its own
+// line; an image becomes <img src="…/user-attachments/assets/…"> or ![…](…).
+const VIDEO = /\.(mp4|mov|webm)\b|<video\b|^\s*https:\/\/github\.com\/user-attachments\/assets\/[\w-]+\s*$/i;
 const IMAGE = /\.(png|jpe?g|gif|webp)\b|<img\b|!\[[^\]]*\]\(|user-attachments\/assets\//i;
 const MOBILE = /\b(mobile|iphone|ios|android|pwa|phone|390\s*[x×]\s*844)\b/i;
 const DESKTOP = /\b(desktop|browser|web)\b/i;

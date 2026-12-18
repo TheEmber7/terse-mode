@@ -58,6 +58,11 @@ describe('evidence', () => {
     expect(evidence('Desktop: ![after](https://example.test/a.png)\nPhone: <video src="https://example.test/b.mp4">')).toEqual(['🎥-mobile', '📷-browser']);
   });
 
+  it('treats a bare GitHub upload URL as a video and <img> uploads as screenshots', () => {
+    expect(evidence('https://github.com/user-attachments/assets/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b')).toEqual(['🎥-browser']);
+    expect(evidence('<img width="390" alt="after" src="https://github.com/user-attachments/assets/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b" />')).toEqual(['📷-browser']);
+  });
+
   it('calls the whole section mobile when it only talks about the phone', () => {
     expect(evidence('On the iPhone:\n\n![after](https://example.test/a.png)')).toEqual(['📷-mobile']);
   });
