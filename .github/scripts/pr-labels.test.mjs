@@ -63,6 +63,16 @@ describe('evidence', () => {
     expect(evidence('<img width="390" alt="after" src="https://github.com/user-attachments/assets/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b" />')).toEqual(['📷-browser']);
   });
 
+  it('ignores file names in prose and bot badges', () => {
+    expect(labels({ body: '- `public/favicon.png` (64px) and `icon-512.png` are regenerated' })).toEqual([]);
+    expect(labels({ body: '<div><a href="https://cursor.com/agents/x"><picture><source srcset="https://cursor.com/open-in-web-dark.png"><img alt="Open in Web" src="https://cursor.com/open-in-web-light.png"></picture></a></div>' })).toEqual([]);
+    expect(labels({ body: '<sup><a href="https://pullfrog.com"><picture><img src="https://pullfrog.com/logos/frog.png"></picture></a></sup>' })).toEqual([]);
+  });
+
+  it('counts links to media files, e.g. agent artifacts', () => {
+    expect(evidence('[typing.webm](https://cursor.com/agents/x/artifacts?path=%2Ftyping.webm)\n[shot](https://cursor.com/agents/x/artifacts?path=%2Fshot.png)')).toEqual(['🎥-browser', '📷-browser']);
+  });
+
   it('calls the whole section mobile when it only talks about the phone', () => {
     expect(evidence('On the iPhone:\n\n![after](https://example.test/a.png)')).toEqual(['📷-mobile']);
   });

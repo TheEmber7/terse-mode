@@ -23,10 +23,14 @@ const TYPES = new Map([
   ['polish', 'Improvement'], ['design', 'Improvement'],
 ]);
 
+// Only media that is shown counts: an embedded image or video, or a link to a
+// media file. A file name in prose ("regenerates favicon.png") is not evidence.
 // A video dropped into a GitHub comment becomes a bare upload URL on its own
 // line; an image becomes <img src="…/user-attachments/assets/…"> or ![…](…).
-const VIDEO = /\.(mp4|mov|webm)\b|<video\b|^\s*https:\/\/github\.com\/user-attachments\/assets\/[\w-]+\s*$/i;
-const IMAGE = /\.(png|jpe?g|gif|webp)\b|<img\b|!\[[^\]]*\]\(|user-attachments\/assets\//i;
+const VIDEO = /<video\b|\]\([^)]*\.(mp4|mov|webm)\b|^\s*<?https?:\/\/\S+\.(mp4|mov|webm)\b\S*\s*$|^\s*https:\/\/github\.com\/user-attachments\/assets\/[\w-]+\s*$/i;
+const IMAGE = /<img\b|!\[[^\]]*\]\(|\]\([^)]*\.(png|jpe?g|gif|webp)\b/i;
+// Bot footers (Cursor's "Open in Web", Pullfrog's logo) are <picture> badges.
+const BADGE = /<picture\b/i;
 const MOBILE = /\b(mobile|iphone|ios|android|pwa|phone|390\s*[x×]\s*844)\b/i;
 const DESKTOP = /\b(desktop|browser|web)\b/i;
 
@@ -55,6 +59,7 @@ function evidenceLabels(body) {
   const sectionIsMobile = MOBILE.test(text) && !DESKTOP.test(text);
   const labels = new Set();
   for (const line of text.split('\n')) {
+    if (BADGE.test(line)) continue;
     const kind = VIDEO.test(line) ? '🎥' : IMAGE.test(line) ? '📷' : null;
     if (kind) labels.add(`${kind}-${sectionIsMobile || MOBILE.test(line) ? 'mobile' : 'browser'}`);
   }
